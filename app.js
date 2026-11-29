@@ -8,10 +8,19 @@ async function loadBooks(){
     const url="https://ucehhsythixyvhrzwlth.supabase.co/rest/v1/books?select=*&order=id.desc";
     const headers={"apikey":"sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC","Authorization":"Bearer sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC"};
     try{
-      const response=await fetch(url,{headers,cache:"no-store"});
-      if(!response.ok) throw new Error("Books API returned "+response.status);
-      const data=await response.json();
-      books=(Array.isArray(data)?data:[]).map(b=>({id:b.id,title:b.title,author:b.author||"Rahul Kumar Das",price:Number(b.price||0),category:b.category||"General / Other",desc:b.description||"",samplePages:b.sample_pages||"",amazon:b.amazon||"",buyLink:b.buy_link||"",cover:b.cover_url||"",pdf:b.pdf_path||null,pdfName:b.pdf_name||"",status:b.status||"Published",new:!!b.is_new,createdAt:b.created_at||b.createdAt||null}));
+      const pageSize=100;
+      const cloud=[];
+      let offset=0;
+      while(true){
+        const response=await fetch(url,{headers:{...headers,"Range-Unit":"items","Range":offset+"-"+(offset+pageSize-1)},cache:"no-store"});
+        if(!response.ok) throw new Error("Books API returned "+response.status);
+        const page=await response.json();
+        if(!Array.isArray(page)) throw new Error("Books API returned an invalid catalogue response");
+        cloud.push(...page);
+        if(page.length<pageSize) break;
+        offset+=pageSize;
+      }
+      books=cloud.map(b=>({id:b.id,title:b.title,author:b.author||"Rahul Kumar Das",price:Number(b.price||0),category:b.category||"General / Other",desc:b.description||"",samplePages:b.sample_pages||"",amazon:b.amazon||"",buyLink:b.buy_link||"",cover:b.cover_url||"",pdf:b.pdf_path||null,pdfName:b.pdf_name||"",status:b.status||"Published",new:!!b.is_new,createdAt:b.created_at||b.createdAt||null}));
     }catch(e){console.warn("Direct cloud book catalogue load failed:",e);if(window.rkdCloud) books=await rkdCloud.getBooks();}
     rkdBooksCache=books;renderNewlyPublishedBooks();renderBooks();renderHomeNotes();document.dispatchEvent(new Event("rkdbooksloaded"));
   }catch(e){console.warn("Book loading failed:",e);rkdBooksCache=[];renderNewlyPublishedBooks();renderBooks();}
