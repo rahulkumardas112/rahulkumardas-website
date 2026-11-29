@@ -43,24 +43,38 @@ function render(){
  updateIntlPrices();
 }
 async function loadAllBooks(){
- const count=document.getElementById("bookCount"); count.textContent="Loading all 45 books…";
+ const count=document.getElementById("bookCount");
+ count.textContent="Loading all books…";
  try{
-   const response=await fetch(BOOKS_REST_URL,{headers:{"apikey":BOOKS_REST_KEY,"Authorization":"Bearer "+BOOKS_REST_KEY,"Accept-Profile":"public","Prefer":"count=exact"},cache:"no-store"});
-   if(!response.ok) throw new Error("Books service returned HTTP "+response.status);
-   const data=await response.json();
-   const cloud=Array.isArray(data)?data:[];
-   if(cloud.length>=45){
-     allCloudBooks=cloud;
-   }else{
-     const byId=new Map(FALLBACK_BOOKS.map(b=>[b.id,b]));
-     cloud.forEach(b=>byId.set(Number(b.id),Object.assign(byId.get(Number(b.id))||{},b)));
-     allCloudBooks=Array.from(byId.values()).sort((a,b)=>a.id-b.id);
+   const pageSize=100;
+   const cloud=[];
+   let offset=0;
+   while(true){
+     const response=await fetch(BOOKS_REST_URL,{
+       headers:{
+         "apikey":BOOKS_REST_KEY,
+         "Authorization":"Bearer "+BOOKS_REST_KEY,
+         "Accept-Profile":"public",
+         "Prefer":"count=exact",
+         "Range-Unit":"items",
+         "Range":offset+"-"+(offset+pageSize-1)
+       },
+       cache:"no-store"
+     });
+     if(!response.ok) throw new Error("Books service returned HTTP "+response.status);
+     const page=await response.json();
+     if(!Array.isArray(page)) throw new Error("Books service returned an invalid catalogue response");
+     cloud.push(...page);
+     if(page.length<pageSize) break;
+     offset+=pageSize;
    }
+   allCloudBooks=cloud;
    render();
  }catch(error){
-   console.error(error);
+   console.error("Could not load the complete book catalogue:",error);
    allCloudBooks=FALLBACK_BOOKS;
    render();
+   count.textContent="Could not load the complete catalogue. Showing the offline catalogue temporarily.";
  }
 }
 loadAllBooks();
