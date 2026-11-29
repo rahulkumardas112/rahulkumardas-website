@@ -8,7 +8,7 @@ async function loadBooks(){
     const url="https://ucehhsythixyvhrzwlth.supabase.co/rest/v1/books?select=*&order=id.desc";
     const headers={"apikey":"sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC","Authorization":"Bearer sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC"};
     try{
-      const pageSize=100;
+      const pageSize=25;
       const cloud=[];
       let offset=0;
       while(true){
