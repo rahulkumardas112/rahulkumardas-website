@@ -12,7 +12,8 @@ async function loadBooks(){
       const cloud=[];
       let offset=0;
       while(true){
-        const response=await fetch(url,{headers:{...headers,"Range-Unit":"items","Range":offset+"-"+(offset+pageSize-1)},cache:"no-store"});
+        const pageUrl=url+"&limit="+pageSize+"&offset="+offset;
+        const response=await fetch(pageUrl,{headers,cache:"no-store"});
         if(!response.ok) throw new Error("Books API returned "+response.status);
         const page=await response.json();
         if(!Array.isArray(page)) throw new Error("Books API returned an invalid catalogue response");
