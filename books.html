@@ -50,15 +50,9 @@ async function loadAllBooks(){
    const cloud=[];
    let offset=0;
    while(true){
-     const response=await fetch(BOOKS_REST_URL,{
-       headers:{
-         "apikey":BOOKS_REST_KEY,
-         "Authorization":"Bearer "+BOOKS_REST_KEY,
-         "Accept-Profile":"public",
-         "Prefer":"count=exact",
-         "Range-Unit":"items",
-         "Range":offset+"-"+(offset+pageSize-1)
-       },
+     const pageUrl=BOOKS_REST_URL+"&limit="+pageSize+"&offset="+offset;
+     const response=await fetch(pageUrl,{
+       headers:{"apikey":BOOKS_REST_KEY,"Authorization":"Bearer "+BOOKS_REST_KEY,"Accept-Profile":"public"},
        cache:"no-store"
      });
      if(!response.ok) throw new Error("Books service returned HTTP "+response.status);
