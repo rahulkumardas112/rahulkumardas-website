@@ -21,7 +21,7 @@
 <body>
 <header class="site-header"><div class="container nav-wrap"><a class="brand" href="index.html"><span>Rahul Kumar Das</span><small>Author · Academic · Educator · Researcher</small></a><nav style="display:flex"><a href="books.html">Books</a><a href="reviews.html">Reader Reviews</a><a href="faq.html">FAQ</a><a href="library.html">My Library</a></nav></div></header>
 <main class="inner-page"><div class="container">
-<div class="split"><div class="cover" id="cover" style="max-width:430px"></div><div><p class="eyebrow">RAHUL KUMAR DAS</p><h1 class="page-title" id="title"></h1><p id="desc"></p><section id="description" style="margin-top:28px"><h2>About the Book</h2><p id="fullDescription" style="line-height:1.9;white-space:pre-line"></p></section>
+<div class="split"><div class="cover" id="cover" style="max-width:430px"></div><div><p class="eyebrow">RAHUL KUMAR DAS</p><h1 class="page-title" id="title"></h1><section id="description" style="margin-top:28px"><h2>About the Book</h2><p id="fullDescription" style="line-height:1.9;white-space:pre-line"></p></section>
 <section id="bookChaptersSection" style="margin-top:28px;display:none"><h2>Chapters in This Book</h2><p class="sample-note">Explore the complete chapter list before choosing or purchasing the book.</p><ol id="bookChapterList" style="line-height:1.9;padding-left:24px"></ol></section><p>Explore the book and read a free sample before deciding to purchase it.</p><p class="price" id="price"></p><div class="actions"><a class="btn dark" id="buy">Buy Ebook</a><a class="btn light" href="#sample">Read Sample</a><a class="btn light" id="readMorePaid" href="#" aria-disabled="true">Chapter Choices Coming Soon</a><a class="btn light" id="openPaidReader" href="#" style="display:none">Already purchased? Read now</a><button class="btn light" type="button" id="shareBookButton">Share Book</button></div></div></div>
 <section class="sample" id="sample"><p class="eyebrow">FREE PREVIEW</p><h2 id="sampleTitle">Read a Sample</h2><p class="sample-note">Read the first ten pages of this book online before purchasing the complete edition.</p><div id="sampleContent"><div class="pdf-sample-status">Loading sample…</div></div></section>
 </div></main>
@@ -115,7 +115,6 @@ function renderBook(b){
  bookLd.textContent=JSON.stringify({"@context":"https://schema.org","@type":"Product","name":title,"description":metaDesc,"image":cover||undefined,"brand":{"@type":"Person","name":"Rahul Kumar Das"},"offers":{"@type":"Offer","price":Number(b.price||0),"priceCurrency":"INR","availability":b.pdf||b.pdf_path?"https://schema.org/InStock":"https://schema.org/OutOfStock","url":location.href}});
 
  document.getElementById("title").textContent=title;
- document.getElementById("desc").textContent=b.desc||b.description||"";
  document.getElementById("fullDescription").textContent=b.desc||b.description||"Complete description will be added here.";
  loadBookChapterTitles(b.id);
  document.getElementById("price").textContent="₹"+(b.price||0);
