@@ -11,14 +11,14 @@
 <body>
 <header class="site-header"><div class="container nav-wrap"><a class="brand" href="admin.html"><span>Website Admin</span><small>Rahul Kumar Das</small></a><nav><a href="admin.html">Main Admin</a><a href="books.html">View Books</a></nav></div></header>
 <main class="admin-wrap">
-<p class="eyebrow">PAID READING ACCESS</p><h1 class="page-title">Manage four paid chapters</h1>
-<p>Add four chapters for each book. Readers will pay ₹49 to unlock these chapters online. The full ebook remains a separate purchase.</p>
+<p class="eyebrow">PAID READING ACCESS</p><h1 class="page-title">Manage paid chapter list</h1>
+<p>Add the complete chapter list and text for each book. Readers can choose any four chapters for ₹49. The complete ebook remains a separate purchase.</p>
 <div id="authStatus" class="status">Checking administrator access…</div>
 <div id="editor" style="display:none">
 <label for="bookSelect">Select a book</label>
 <select id="bookSelect"><option value="">Loading books…</option></select>
 <div id="chapterForms"></div>
-<button class="btn dark" id="saveChapters" type="button">Save Four Chapters</button>
+<button class="btn dark" id="saveChapters" type="button">Save Chapter List</button>
 <div id="saveStatus" class="status" aria-live="polite">Select a book to begin.</div>
 </div>
 </main>
@@ -43,11 +43,17 @@ async function init(){
  editor.style.display="block";
 }
 function drawForms(rows=[]){
- const byNumber=new Map(rows.map(r=>[Number(r.chapter_number),r]));
- chapterForms.innerHTML=[1,2,3,4].map(n=>{
- const c=byNumber.get(n)||{};
- return '<section class="chapter-card"><h2>Chapter '+n+'</h2><div class="chapter-grid"><label>Chapter title<input id="chapterTitle'+n+'" maxlength="220" value="'+esc(c.chapter_title||"")+'" placeholder="Enter chapter title"></label><label>Chapter content<textarea id="chapterContent'+n+'" placeholder="Paste the complete text of chapter '+n+'">'+esc(c.chapter_content||"")+'</textarea></label></div></section>';
- }).join("");
+ const sorted=[...rows].sort((a,b)=>Number(a.chapter_number)-Number(b.chapter_number));
+ chapterForms.innerHTML=sorted.map(c=>chapterCard(Number(c.chapter_number),c.chapter_title||"",c.chapter_content||"")).join("");
+}
+function chapterCard(n,title="",content=""){
+ return '<section class="chapter-card" data-number="'+n+'"><h2>Chapter '+n+'</h2><div class="chapter-grid"><label>Chapter title<input class="chapter-title" maxlength="220" value="'+esc(title)+'" placeholder="Enter chapter title"></label><label>Chapter content<textarea class="chapter-content" placeholder="Paste the complete text of chapter '+n+'">'+esc(content)+'</textarea></label></div></section>';
+}
+function addChapter(){
+ const cards=[...chapterForms.querySelectorAll(".chapter-card")];
+ const next=cards.reduce((m,c)=>Math.max(m,Number(c.dataset.number)||0),0)+1;
+ if(next>100){saveStatus.textContent="A maximum of 100 chapters can be listed.";return;}
+ chapterForms.insertAdjacentHTML("beforeend",chapterCard(next));
 }
 async function loadBook(){
  const id=Number(bookSelect.value);if(!id){chapterForms.innerHTML="";saveStatus.textContent="Select a book to begin.";return;}
@@ -55,24 +61,26 @@ async function loadBook(){
  const {data,error}=await sb.from("paid_book_chapters").select("*").eq("book_id",id).order("chapter_number");
  if(error){saveStatus.className="status err";saveStatus.textContent=error.message;return;}
  drawForms(data||[]);
- saveStatus.className="status";saveStatus.textContent="Enter all four chapters. The Read More option becomes available automatically once all four are saved.";
+ saveStatus.className="status";saveStatus.textContent="Add the full chapter list and chapter text. Readers will choose any four chapters they wish to unlock.";
 }
 async function save(){
  const id=Number(bookSelect.value);if(!id){saveStatus.textContent="Choose a book first.";return;}
- const rows=[1,2,3,4].map(n=>({book_id:id,chapter_number:n,chapter_title:document.getElementById("chapterTitle"+n).value.trim(),chapter_content:document.getElementById("chapterContent"+n).value.trim(),updated_at:new Date().toISOString()}));
- if(rows.some(r=>!r.chapter_title||!r.chapter_content)){saveStatus.className="status err";saveStatus.textContent="Please enter a title and complete text for all four chapters.";return;}
+ const cards=[...chapterForms.querySelectorAll(".chapter-card")];
+ const rows=cards.map(card=>({book_id:id,chapter_number:Number(card.dataset.number),chapter_title:card.querySelector(".chapter-title").value.trim(),chapter_content:card.querySelector(".chapter-content").value.trim(),updated_at:new Date().toISOString()}));
+ if(rows.length<4||rows.some(r=>!r.chapter_title||!r.chapter_content)||new Set(rows.map(r=>r.chapter_number)).size!==rows.length){saveStatus.className="status err";saveStatus.textContent="Please add at least four chapters and complete every title and chapter text.";return;}
  const btn=document.getElementById("saveChapters");btn.disabled=true;btn.textContent="Saving…";
  try{
   const {error}=await sb.from("paid_book_chapters").upsert(rows,{onConflict:"book_id,chapter_number"});
   if(error)throw error;
   const b=books.find(x=>Number(x.id)===id);if(b)b.paid_chapters_available=true;
-  const opt=bookSelect.querySelector('option[value="'+id+'"]');if(opt)opt.textContent=(b?.title||"Book")+" · Four chapters ready";
-  saveStatus.className="status ok";saveStatus.textContent="All four chapters saved. The ₹49 Read More option is now available for this book.";
+  const opt=bookSelect.querySelector('option[value="'+id+'"]');if(opt)opt.textContent=(b?.title||"Book")+" · Chapters ready";
+  saveStatus.className="status ok";saveStatus.textContent="Chapter list saved. Readers can now choose any four chapters for ₹49.";
  }catch(e){saveStatus.className="status err";saveStatus.textContent=e.message||"Could not save chapters."}
- finally{btn.disabled=false;btn.textContent="Save Four Chapters";}
+ finally{btn.disabled=false;btn.textContent="Save Chapter List";}
 }
 bookSelect.addEventListener("change",loadBook);
 document.getElementById("saveChapters").addEventListener("click",save);
+document.getElementById("addChapter").addEventListener("click",addChapter);
 init();
 </script>
 </body></html>
