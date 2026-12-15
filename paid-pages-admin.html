@@ -32,5 +32,62 @@ async function init(){
 }
 function pageText(items){const lines=[];for(const item of items){if(!item.str||!item.str.trim())continue;const y=Math.round(item.transform[5]);let line=lines.find(x=>Math.abs(x.y-y)<=2);if(!line){line={y,items:[]};lines.push(line);}line.items.push({x:item.transform[4],text:item.str});}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n").trim();}
 async function extract(bookOverride){const b=bookOverride||books.find(x=>String(x.id)===bookSelect.value);if(!b){status.textContent="Choose a book first.";return;}if(!b.pdf_path){status.className="status err";status.textContent="This book has no PDF path.";return;}btn.disabled=true;btn.textContent="Extracting…";bar.style.width="0%";try{const lock=await sb.from("books").update({paid_pages_available:false}).eq("id",b.id);if(lock.error)throw lock.error;pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await pdfjsLib.getDocument({url:b.pdf_path}).promise;const rows=[];let emptyPages=0;for(let n=1;n<=pdf.numPages;n++){status.textContent="Extracting page "+n+" of "+pdf.numPages+"…";const page=await pdf.getPage(n),content=await page.getTextContent();const extracted=pageText(content.items);if(!extracted)emptyPages++;rows.push({book_id:b.id,page_number:n,page_content:extracted,updated_at:new Date().toISOString()});bar.style.width=Math.round(n/pdf.numPages*100)+"%";if(rows.length===50){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw error;rows.length=0;}}if(rows.length){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw error;}if(emptyPages>Math.max(2,Math.ceil(pdf.numPages*0.1)))throw new Error("This PDF contains many image-only or scanned pages. Text extraction is not reliable enough to sell as page access. Please use a text-based PDF or prepare these pages manually.");const {error:cleanupError}=await sb.from("paid_book_pages").delete().eq("book_id",b.id).gt("page_number",pdf.numPages);if(cleanupError)throw cleanupError;const {error:readyError}=await sb.from("books").update({paid_pages_total:pdf.numPages,paid_pages_available:true}).eq("id",b.id);if(readyError)throw readyError;const {count,error}=await sb.from("paid_book_pages").select("page_number",{count:"exact",head:true}).eq("book_id",b.id);if(error)throw error;status.className="status ok";status.textContent="Saved "+count+" page records for "+b.title+". The paid reading option is now enabled for this book. Please test the reader.";return true; }catch(e){status.className="status err";status.textContent=e.message||"Could not extract this PDF. Check that the PDF URL is public and readable.";return false;}finally{btn.disabled=false;btn.textContent="Extract Selected Book";}}
-btn.addEventListener("click",()=>extract());document.getElementById("extractAll").addEventListener("click",async()=>{const list=books.filter(b=>String(b.pdf_path||"").trim());if(!list.length){status.textContent="No books have PDF files attached.";return;}const all=document.getElementById("extractAll");all.disabled=true;for(let i=0;i<list.length;i++){bookSelect.value=String(list[i].id);status.textContent="Book "+(i+1)+" of "+list.length+": "+list[i].title;const ok=await extract(list[i]);if(!ok){status.className="status err";status.textContent="Stopped at "+list[i].title+". Fix this PDF or URL, then run Extract All Books again. Previously saved books remain saved.";break;}}all.disabled=false;});init();
+btn.addEventListener("click",()=>extract());
+const allButton=document.getElementById("extractAll");
+allButton.addEventListener("click",async()=>{
+ if(allButton.disabled)return;
+ const list=books.filter(b=>String(b.pdf_path||"").trim());
+ if(!list.length){
+  status.className="status err";
+  status.textContent=books.length?"No books have PDF files attached.":"Books are not loaded. Check the administrator message above and sign in again if required.";
+  return;
+ }
+ allButton.disabled=true;
+ const originalLabel=allButton.textContent;
+ let completed=0,failed=null;
+ allButton.textContent="Starting extraction…";
+ status.className="status";
+ status.textContent="Starting extraction of "+list.length+" books. Keep this page open.";
+ try{
+  for(let i=0;i<list.length;i++){
+   const current=list[i];
+   bookSelect.value=String(current.id);
+   status.className="status";
+   status.textContent="Preparing book "+(i+1)+" of "+list.length+": "+current.title+". Please wait.";
+   allButton.textContent="Book "+(i+1)+" of "+list.length+"…";
+   await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+   const ok=await extract(current);
+   if(!ok){failed=current;break;}
+   completed++;
+   status.className="status ok";
+   status.textContent="Completed "+completed+" of "+list.length+": "+current.title+". Moving to the next book…";
+   await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+  }
+  if(failed){
+   status.className="status err";
+   status.textContent="Stopped after "+completed+" successful books. Failed at "+failed.title+". The error above identifies the cause. Correct it and run Extract All Books again.";
+  }else{
+   status.className="status ok";
+   status.textContent="Finished. Successfully prepared "+completed+" of "+list.length+" books. You can now test paid reading.";
+  }
+ }catch(error){
+  status.className="status err";
+  status.textContent="Bulk extraction stopped after "+completed+" books: "+(error?.message||String(error));
+  console.error("Bulk paid page extraction failed:",error);
+ }finally{
+  allButton.disabled=false;
+  allButton.textContent=originalLabel;
+ }
+});
+window.addEventListener("error",event=>{
+ auth.className="status err";
+ auth.textContent="A page script error occurred: "+(event.message||"Unknown JavaScript error")+". Refresh this page and try again.";
+ console.error("Paid pages admin script error:",event.error||event.message);
+});
+window.addEventListener("unhandledrejection",event=>{
+ status.className="status err";
+ status.textContent="A background operation failed: "+(event.reason?.message||String(event.reason));
+ console.error("Paid pages admin background error:",event.reason);
+});
+init();
 </script></body></html>
