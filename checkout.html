@@ -51,7 +51,8 @@ async function init(){
   const byId=new Map((data||[]).map(b=>[Number(b.id),b]));
   books=cartIds.map(n=>byId.get(n)).filter(b=>b&&String(b.status||"Published").toLowerCase()!=="draft"&&(isReadMoreOrder||isPageAccessOrder||String(b.pdf_path||"").trim()!==""));
   if(!books.length)throw new Error(isReadMoreOrder?"This book is not available for paid reading. Please return to the Books page.":"These ebooks are not available for digital delivery yet. Please choose another ebook.");
-  if(isReadMoreOrder&&!books[0].paid_chapters_available)throw new Error("Paid chapters are not ready for this book yet.");\n  if(isPageAccessOrder&&!books[0].paid_pages_available)throw new Error("Paid page reading is not ready for this book yet. Please try again later.");
+  if(isReadMoreOrder&&!books[0].paid_chapters_available)throw new Error("Paid chapters are not ready for this book yet.");
+  if(isPageAccessOrder&&!books[0].paid_pages_available)throw new Error("Paid page reading is not ready for this book yet. Please try again later.");
   if(isPageAccessOrder){country.value="IN";country.disabled=true;}
   if(isReadMoreOrder){
    if(selectedChapterNumbers.length!==4||new Set(selectedChapterNumbers).size!==4)throw new Error("Please return to the chapter selection page and choose exactly four different chapters.");
