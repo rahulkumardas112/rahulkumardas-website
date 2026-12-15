@@ -37,7 +37,8 @@ function renderCart(){
 }
 async function init(){
  try{
-  if(isReadMoreOrder)cartIds=[Number(readMoreId)];\n  else if(requestedId&&!addId)cartIds=[Number(requestedId)];
+  if(isReadMoreOrder)cartIds=[Number(readMoreId)];
+  else if(requestedId&&!addId)cartIds=[Number(requestedId)];
   else {cartIds=readCart();if(addId){const n=Number(addId);if(n>0&&!cartIds.includes(n))cartIds.push(n)}}
   cartIds=[...new Set(cartIds)].filter(n=>Number.isFinite(n)&&n>0);
   if(!cartIds.length)throw new Error("Please choose an ebook from the Books page first.");
