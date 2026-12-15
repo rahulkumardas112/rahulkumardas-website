@@ -128,7 +128,7 @@ function renderBook(b){
  const paidReadMore=document.getElementById("readMorePaid");
  const openPaidReader=document.getElementById("openPaidReader");
  if(openPaidReader&&hasPdf){openPaidReader.href="paid-pages-reader.html?book_id="+encodeURIComponent(String(b.id));openPaidReader.textContent="Read Purchased Pages";openPaidReader.style.display="inline-flex";}
- if(paidReadMore){if(hasPdf){paidReadMore.href="checkout.html?pageaccess="+encodeURIComponent(String(b.id));paidReadMore.textContent="Read Next 50 Pages · ₹50";paidReadMore.removeAttribute("aria-disabled");paidReadMore.style.opacity="1";paidReadMore.onclick=null;}else{paidReadMore.href="#";paidReadMore.textContent="Paid Reading Coming Soon";paidReadMore.setAttribute("aria-disabled","true");paidReadMore.style.opacity=".6";paidReadMore.onclick=e=>e.preventDefault();}}
+ if(paidReadMore){if(hasPdf){paidReadMore.href="checkout.html?pageaccess="+encodeURIComponent(String(b.id));paidReadMore.textContent="Read 50 Pages · ₹50";paidReadMore.removeAttribute("aria-disabled");paidReadMore.style.opacity="1";paidReadMore.onclick=null;}else{paidReadMore.href="#";paidReadMore.textContent="Paid Reading Coming Soon";paidReadMore.setAttribute("aria-disabled","true");paidReadMore.style.opacity=".6";paidReadMore.onclick=e=>e.preventDefault();}}
  const shareButton=document.getElementById("shareBookButton");
  if(shareButton)shareButton.onclick=()=>shareBook(b.id,title);
  if(pdfUrl){showPdfSample(pdfUrl);return;}
