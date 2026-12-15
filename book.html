@@ -21,7 +21,8 @@
 <body>
 <header class="site-header"><div class="container nav-wrap"><a class="brand" href="index.html"><span>Rahul Kumar Das</span><small>Author · Academic · Educator · Researcher</small></a><nav style="display:flex"><a href="books.html">Books</a><a href="reviews.html">Reader Reviews</a><a href="faq.html">FAQ</a><a href="library.html">My Library</a></nav></div></header>
 <main class="inner-page"><div class="container">
-<div class="split"><div class="cover" id="cover" style="max-width:430px"></div><div><p class="eyebrow">RAHUL KUMAR DAS</p><h1 class="page-title" id="title"></h1><p id="desc"></p><section id="description" style="margin-top:28px"><h2>About the Book</h2><p id="fullDescription" style="line-height:1.9;white-space:pre-line"></p></section><p>Explore the book and read a free sample before deciding to purchase it.</p><p class="price" id="price"></p><div class="actions"><a class="btn dark" id="buy">Buy Ebook</a><a class="btn light" href="#sample">Read Sample</a><a class="btn light" id="readMorePaid" href="#" aria-disabled="true">Chapter Choices Coming Soon</a><a class="btn light" id="openPaidReader" href="#" style="display:none">Already purchased? Read now</a><button class="btn light" type="button" id="shareBookButton">Share Book</button></div></div></div>
+<div class="split"><div class="cover" id="cover" style="max-width:430px"></div><div><p class="eyebrow">RAHUL KUMAR DAS</p><h1 class="page-title" id="title"></h1><p id="desc"></p><section id="description" style="margin-top:28px"><h2>About the Book</h2><p id="fullDescription" style="line-height:1.9;white-space:pre-line"></p></section>
+<section id="bookChaptersSection" style="margin-top:28px;display:none"><h2>Chapters in This Book</h2><p class="sample-note">Explore the complete chapter list before choosing or purchasing the book.</p><ol id="bookChapterList" style="line-height:1.9;padding-left:24px"></ol></section><p>Explore the book and read a free sample before deciding to purchase it.</p><p class="price" id="price"></p><div class="actions"><a class="btn dark" id="buy">Buy Ebook</a><a class="btn light" href="#sample">Read Sample</a><a class="btn light" id="readMorePaid" href="#" aria-disabled="true">Chapter Choices Coming Soon</a><a class="btn light" id="openPaidReader" href="#" style="display:none">Already purchased? Read now</a><button class="btn light" type="button" id="shareBookButton">Share Book</button></div></div></div>
 <section class="sample" id="sample"><p class="eyebrow">FREE PREVIEW</p><h2 id="sampleTitle">Read a Sample</h2><p class="sample-note">Read the first ten pages of this book online before purchasing the complete edition.</p><div id="sampleContent"><div class="pdf-sample-status">Loading sample…</div></div></section>
 </div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="cloud-cms.js"></script><script src="app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -85,6 +86,22 @@ async function showPdfSample(pdfUrl){
    target.innerHTML='<div class="sample-page"><p>The sample could not be loaded right now. Please try again later.</p></div>';
  }
 }
+
+async function loadBookChapterTitles(id){
+ const section=document.getElementById("bookChaptersSection");
+ const list=document.getElementById("bookChapterList");
+ section.style.display="none";list.innerHTML="";
+ try{
+  const response=await fetch("https://ucehhsythixyvhrzwlth.supabase.co/rest/v1/rpc/get_readmore_chapter_list",{
+   method:"POST",headers:{"apikey":"sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC","Authorization":"Bearer sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC","Content-Type":"application/json"},body:JSON.stringify({p_book_id:Number(id)}),cache:"no-store"
+  });
+  if(!response.ok)return;
+  const chapters=await response.json();
+  if(!Array.isArray(chapters)||!chapters.length)return;
+  list.innerHTML=chapters.map(ch=>'<li>'+String(ch.chapter_title||"").replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]))+'</li>').join("");
+  section.style.display="block";
+ }catch(error){console.warn("Could not load chapter titles:",error);}
+}
 function renderBook(b){
  const title=b.title||"Book";
  const cover=b.cover||b.cover_url||"";
@@ -100,6 +117,7 @@ function renderBook(b){
  document.getElementById("title").textContent=title;
  document.getElementById("desc").textContent=b.desc||b.description||"";
  document.getElementById("fullDescription").textContent=b.desc||b.description||"Complete description will be added here.";
+ loadBookChapterTitles(b.id);
  document.getElementById("price").textContent="₹"+(b.price||0);
  document.getElementById("cover").innerHTML=cover?'<img src="'+cover+'" alt="'+title.replace(/"/g,"&quot;")+'" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':"<span>"+title+"</span>";
  const pdfUrl=b.pdf||b.pdf_path||"";
