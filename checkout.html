@@ -20,8 +20,8 @@
 
 <form onsubmit="placeOrder(event)"><div class="form-grid"><label>Full Name<input id="customerName" required></label><label>Email<input id="customerEmail" type="email" required></label><label class="full" id="referenceLabel">UPI Transaction / UTR Number<input id="utr" required placeholder="Enter the transaction reference number"></label><div class="full"><button id="submitBtn" class="btn dark">Submit Order</button></div></div></form></div></div><div id="thankyou" class="admin-panel thankyou" style="display:none"><h1>Order Submitted</h1><p id="thankMessage">Your payment details have been submitted successfully.</p><p>After the payment is verified, you will receive a secure reading link. Sign in using the same email address used for this purchase to access the ebook in My Library.</p><a class="btn dark" href="books.html">Continue Exploring Books</a></div></div></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script><script>
 const SB_URL="https://ucehhsythixyvhrzwlth.supabase.co",SB_KEY="sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC",sb=window.supabase.createClient(SB_URL,SB_KEY);
-const checkoutParams=new URLSearchParams(location.search),requestedId=checkoutParams.get("id"),addId=checkoutParams.get("add"),readMoreId=checkoutParams.get("readmore"),isReadMoreOrder=!!readMoreId,CART_KEY="rkd_ebook_checkout_cart";
-let books=[],book=null,cartIds=[],totalIndianPrice=0,baseInternationalInr=0,internationalUsdPrice=5.50;
+const checkoutParams=new URLSearchParams(location.search),requestedId=checkoutParams.get("id"),addId=checkoutParams.get("add"),readMoreId=checkoutParams.get("readmore"),selectedChapterNumbers=(checkoutParams.get("chapters")||"").split(",").map(Number).filter(n=>Number.isInteger(n)&&n>0),isReadMoreOrder=!!readMoreId,CART_KEY="rkd_ebook_checkout_cart";
+let books=[],book=null,cartIds=[],totalIndianPrice=0,baseInternationalInr=0,internationalUsdPrice=5.50,selectedChapterTitles=[];
 let rates={USD:0.0108,GBP:0.0080,EUR:0.0092,CAD:0.0147,AUD:0.0164,AED:0.0397,SGD:0.0140,NZD:0.0182,JPY:1.56,MYR:0.046,THB:0.390,ZAR:0.192,CHF:0.0091};
 const currencySymbols={USD:"$",GBP:"£",EUR:"€",CAD:"C$",AUD:"A$",AED:"AED ",SGD:"S$",NZD:"NZ$",JPY:"¥",MYR:"RM ",THB:"฿",ZAR:"R ",CHF:"CHF "};
 function readCart(){try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(x)?x.map(Number).filter(n=>Number.isFinite(n)&&n>0):[]}catch(e){return []}}
@@ -31,7 +31,7 @@ function intlPrice(cur){return (cur==="USD"?internationalUsdPrice:baseInternatio
 function renderCart(){
  const escTitle=v=>String(v||"Ebook").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
  const titles=books.map(b=>"<li>"+escTitle(b.title)+"</li>").join("");
- document.getElementById("cartSummary").innerHTML=(isReadMoreOrder?"<strong>Four additional chapters</strong>":"<strong>"+books.length+(books.length===1?" ebook selected":" ebooks selected")+"</strong>")+"<ol style='margin:10px 0 0;padding-left:22px'>"+titles+"</ol><p style='margin:12px 0 0'><strong>"+(isReadMoreOrder?"Reading access: ":"Indian total: ")+fmtINR(totalIndianPrice)+"</strong></p>";
+ document.getElementById("cartSummary").innerHTML=(isReadMoreOrder?"<strong>Your four selected chapters</strong>":"<strong>"+books.length+(books.length===1?" ebook selected":" ebooks selected")+"</strong>")+"<ol style='margin:10px 0 0;padding-left:22px'>"+(isReadMoreOrder?selectedChapterTitles.map(escTitle).map(t=>"<li>"+t+"</li>").join(""):titles)+"</ol><p style='margin:12px 0 0'><strong>"+(isReadMoreOrder?"Reading access: ":"Indian total: ")+fmtINR(totalIndianPrice)+"</strong></p>";
  document.getElementById("product").textContent=isReadMoreOrder?"Four chapter reading access: "+books[0].title:(books.length===1?books[0].title:books.length+" ebooks in one order");
  document.getElementById("amount").textContent=isReadMoreOrder?"Four chapter access: "+fmtINR(totalIndianPrice):"Indian total: "+fmtINR(totalIndianPrice);
 }
@@ -48,7 +48,16 @@ async function init(){
   const byId=new Map((data||[]).map(b=>[Number(b.id),b]));
   books=cartIds.map(n=>byId.get(n)).filter(b=>b&&String(b.status||"Published").toLowerCase()!=="draft"&&(isReadMoreOrder||String(b.pdf_path||"").trim()!==""));
   if(!books.length)throw new Error(isReadMoreOrder?"This book is not available for paid reading. Please return to the Books page.":"These ebooks are not available for digital delivery yet. Please choose another ebook.");
-  if(isReadMoreOrder&&!books[0].paid_chapters_available)throw new Error("The four paid chapters for this book are not ready yet.");
+  if(isReadMoreOrder&&!books[0].paid_chapters_available)throw new Error("Paid chapters are not ready for this book yet.");
+  if(isReadMoreOrder){
+   if(selectedChapterNumbers.length!==4||new Set(selectedChapterNumbers).size!==4)throw new Error("Please return to the chapter selection page and choose exactly four different chapters.");
+   const {data:available,error:listError}=await sb.rpc("get_readmore_chapter_list",{p_book_id:Number(readMoreId)});
+   if(listError)throw listError;
+   const byNumber=new Map((available||[]).map(c=>[Number(c.chapter_number),c.chapter_title]));
+   if(selectedChapterNumbers.some(n=>!byNumber.has(n)))throw new Error("One or more selected chapters are no longer available. Please select again.");
+   selectedChapterTitles=selectedChapterNumbers.map(n=>byNumber.get(n));
+   country.value="IN";country.disabled=true;
+  }
   cartIds=books.map(b=>Number(b.id));saveCart();book=books[0];
   totalIndianPrice=isReadMoreOrder?49:books.reduce((sum,b)=>sum+Number(b.price||0),0);
   baseInternationalInr=internationalUsdPrice/(rates.USD||0.0108);
@@ -84,10 +93,10 @@ async function placeOrder(e){
  submitBtn.disabled=true;submitBtn.textContent="Submitting…";
  try{
   const isIndia=country.value==="IN",amountToRecord=isIndia?totalIndianPrice:intlPrice(currency.value),isSingle=books.length===1;
-  const payload={book_id:isSingle?books[0].id:null,book_title:isReadMoreOrder?"Four chapter access: "+books[0].title:(isSingle?books[0].title:"Ebook Order ("+books.length+" books)"),order_type:isReadMoreOrder?"read_more":"ebook",selected_books:isSingle?[]:books.map(b=>Number(b.id)),amount:Number(amountToRecord.toFixed(2)),currency:isIndia?"INR":currency.value,country_code:isReadMoreOrder?"IN":country.value,customer_name:customerName.value.trim(),customer_email:customerEmail.value.trim(),utr:utr.value.trim(),status:"pending",email_sent:false,notes:"Multi-ebook checkout. Titles: "+books.map(b=>b.title).join("; ")};
+  const payload={book_id:isSingle?books[0].id:null,book_title:isReadMoreOrder?"Four selected chapters: "+books[0].title:(isSingle?books[0].title:"Ebook Order ("+books.length+" books)"),order_type:isReadMoreOrder?"read_more":"ebook",selected_chapters:isReadMoreOrder?selectedChapterNumbers:[],selected_books:isSingle?[]:books.map(b=>Number(b.id)),amount:Number(amountToRecord.toFixed(2)),currency:isIndia?"INR":currency.value,country_code:isReadMoreOrder?"IN":country.value,customer_name:customerName.value.trim(),customer_email:customerEmail.value.trim(),utr:utr.value.trim(),status:"pending",email_sent:false,notes:isReadMoreOrder?"Reader selected chapters: "+selectedChapterNumbers.join(", "):"Multi-ebook checkout. Titles: "+books.map(b=>b.title).join("; ")};
   const {error}=await sb.from("orders").insert(payload);if(error)throw error;
   checkoutBox.style.display="none";thankyou.style.display="block";
-  thankMessage.textContent=isReadMoreOrder?"Your ₹49 order for four chapter access has been received. Once payment is verified, sign in using this email address and return to the book page to read the four chapters.":"Your order for "+books.length+(books.length===1?" ebook":" ebooks")+" has been received. Your payment will be verified and access will be released to the email address you provided.";
+  thankMessage.textContent=isReadMoreOrder?"Your ₹49 order for the four chapters you selected has been received. Once payment is verified, sign in using this email address and return to the book page to read your selected chapters.":"Your order for "+books.length+(books.length===1?" ebook":" ebooks")+" has been received. Your payment will be verified and access will be released to the email address you provided.";
   try{localStorage.removeItem(CART_KEY)}catch(e){}
  }catch(err){console.error(err);alert(err.message||"Could not submit the order. Please try again.");submitBtn.disabled=false;submitBtn.textContent="Submit Order"}
 }
