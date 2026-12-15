@@ -19,8 +19,7 @@ async function loadContent(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session){loginPanel.style.display="block";readerStatus.textContent="Sign in with the email address used for your purchase.";return;}
  loginPanel.style.display="none";readerStatus.textContent="Verifying your paid reading access…";
- const {data,error}=await sb.functions.invoke("secure-readmore",{method:"GET",headers:{},body:undefined});
- // Use the function URL directly so the book identifier is included.
+ // Retrieve protected chapter text from the authenticated reading endpoint.
  const response=await fetch(SB_URL+"/functions/v1/secure-readmore?book_id="+encodeURIComponent(bookId),{headers:{apikey:SB_KEY,Authorization:"Bearer "+session.access_token}});
  let result;try{result=await response.json()}catch(e){result={error:"Could not read the server response."}}
  if(!response.ok){readerStatus.textContent=result.error||"Reading access could not be verified.";return;}
