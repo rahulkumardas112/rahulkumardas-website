@@ -102,12 +102,13 @@ async function importPdf(){
    const text=lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(" ").replace(/\\s+/g," ").trim()).filter(Boolean).join("\\n");
    pages.push(text);
   }
-  const full=pages.join("\\n\\n"),lines=full.split(/\\r?\\n/),hits=[];
+  const full=pages.join("\\n\\n"),hits=[];
   let pageOffset=0;
-  for(let i=0;i<pages.length;i++){const pageLines=pages[i].split(/\\r?\\n/);for(let j=0;j<pageLines.length;j++){const h=extractHeading(pageLines[j]);if(h)hits.push({...h,offset:pageOffset+pageLines.slice(0,j).join("\\n").length+(j?1:0)});}pageOffset+=pages[i].length+2;}
-  const unique=[];
-  for(const h of hits){const last=unique[unique.length-1];if(last&&last.number===h.number){if(h.title.length>last.title.length)unique[unique.length-1]=h;}else if(!last||h.number>last.number||h.number===1)unique.push(h);}
-  const chapters=unique.filter((h,i)=>i===0||h.number>unique[i-1].number||h.number===1);
+  for(let i=0;i<pages.length;i++){const pageLines=pages[i].split(/\\r?\\n/);for(let j=0;j<pageLines.length;j++){const h=extractHeading(pageLines[j]);if(h){if(h.title==="Chapter "+h.number){const next=(pageLines.slice(j+1).find(x=>x.trim())||"").trim();if(next&&next.length<110&&!extractHeading(next))h.title=next;}hits.push({...h,offset:pageOffset+pageLines.slice(0,j).join("\\n").length+(j?1:0)});}}pageOffset+=pages[i].length+2;}
+  const lastChapterOne=hits.map(h=>h.number).lastIndexOf(1);
+  const bodyHits=lastChapterOne>=0?hits.slice(lastChapterOne):hits;
+  const chapters=[];
+  for(const h of bodyHits){const previous=chapters[chapters.length-1];if(!previous||h.number>previous.number){chapters.push(h);}else if(previous.number===h.number&&h.title.length>previous.title.length){chapters[chapters.length-1]=h;}}
   if(chapters.length<4)throw new Error("The PDF text was read, but fewer than four clear Chapter headings were detected. The book may use a different heading style. Please share one sample PDF so the extraction can be adjusted.");
   const rows=chapters.map((h,i)=>({chapter_number:h.number,chapter_title:h.title,chapter_content:full.slice(h.offset,chapters[i+1]?.offset??full.length).trim()})).filter(r=>r.chapter_content.length>80);
   if(rows.length<4)throw new Error("Chapter headings were detected, but the chapter text could not be separated reliably. Please share a sample PDF to tune the extraction.");
