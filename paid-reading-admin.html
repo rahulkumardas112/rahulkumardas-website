@@ -39,7 +39,7 @@ async function init(){
  if(booksError){authStatus.textContent=booksError.message;return;}
  books=data||[];
  bookSelect.innerHTML='<option value="">Choose a book</option>'+books.map(b=>'<option value="'+b.id+'">'+esc(b.title)+(b.paid_chapters_available?' · Four chapters ready':' · Chapters not ready')+'</option>').join("");
- authStatus.className="status ok";authStatus.textContent="Administrator verified. Add four chapters to each book you want to offer.";
+ authStatus.className="status ok";authStatus.textContent="Administrator verified. Add the full chapter list for each book you want to offer.";
  editor.style.display="block";
 }
 function drawForms(rows=[]){
