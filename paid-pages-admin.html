@@ -31,7 +31,56 @@ async function init(){
  }
 }
 function pageText(items){const lines=[];for(const item of items){if(!item.str||!item.str.trim())continue;const y=Math.round(item.transform[5]);let line=lines.find(x=>Math.abs(x.y-y)<=2);if(!line){line={y,items:[]};lines.push(line);}line.items.push({x:item.transform[4],text:item.str});}return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n").trim();}
-async function extract(bookOverride){const b=bookOverride||books.find(x=>String(x.id)===bookSelect.value);if(!b){status.textContent="Choose a book first.";return;}if(!b.pdf_path){status.className="status err";status.textContent="This book has no PDF path.";return;}btn.disabled=true;btn.textContent="Extracting…";bar.style.width="0%";try{const lock=await sb.from("books").update({paid_pages_available:false}).eq("id",b.id);if(lock.error)throw lock.error;pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";const pdf=await pdfjsLib.getDocument({url:b.pdf_path}).promise;const rows=[];let emptyPages=0;for(let n=1;n<=pdf.numPages;n++){status.textContent="Extracting page "+n+" of "+pdf.numPages+"…";const page=await pdf.getPage(n),content=await page.getTextContent();const extracted=pageText(content.items);if(!extracted)emptyPages++;rows.push({book_id:b.id,page_number:n,page_content:extracted,updated_at:new Date().toISOString()});bar.style.width=Math.round(n/pdf.numPages*100)+"%";if(rows.length===50){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw error;rows.length=0;}}if(rows.length){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw error;}if(emptyPages>Math.max(2,Math.ceil(pdf.numPages*0.1)))throw new Error("This PDF contains many image-only or scanned pages. Text extraction is not reliable enough to sell as page access. Please use a text-based PDF or prepare these pages manually.");const {error:cleanupError}=await sb.from("paid_book_pages").delete().eq("book_id",b.id).gt("page_number",pdf.numPages);if(cleanupError)throw cleanupError;const {error:readyError}=await sb.from("books").update({paid_pages_total:pdf.numPages,paid_pages_available:true}).eq("id",b.id);if(readyError)throw readyError;const {count,error}=await sb.from("paid_book_pages").select("page_number",{count:"exact",head:true}).eq("book_id",b.id);if(error)throw error;status.className="status ok";status.textContent="Saved "+count+" page records for "+b.title+". The paid reading option is now enabled for this book. Please test the reader.";return true; }catch(e){status.className="status err";status.textContent=e.message||"Could not extract this PDF. Check that the PDF URL is public and readable.";return false;}finally{btn.disabled=false;btn.textContent="Extract Selected Book";}}
+async function ensurePdfJs(){
+ if(window.pdfjsLib)return window.pdfjsLib;
+ const sources=["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js","https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js","https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js"];
+ for(const src of sources){
+  try{await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error("Could not load "+src));document.head.appendChild(script);});if(window.pdfjsLib)return window.pdfjsLib;}
+  catch(error){console.warn("PDF.js source failed:",src,error);}
+ }
+ throw new Error("The PDF reading library could not load. Check your internet connection or content blocker, then refresh.");
+}
+async function extract(bookOverride){
+ const b=bookOverride||books.find(x=>String(x.id)===bookSelect.value);
+ if(!b)throw new Error("Choose a book first.");
+ if(!b.pdf_path)throw new Error("This book has no PDF path.");
+ btn.disabled=true;btn.textContent="Extracting…";bar.style.width="0%";
+ try{
+  status.className="status";status.textContent="Checking administrator permission for "+b.title+"…";
+  const lock=await sb.from("books").update({paid_pages_available:false}).eq("id",b.id);
+  if(lock.error)throw new Error("Could not prepare the book record: "+lock.error.message);
+  const pdfjs=await ensurePdfJs();
+  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  status.textContent="Downloading the PDF for "+b.title+"…";
+  const response=await fetch(b.pdf_path,{cache:"no-store"});
+  if(!response.ok)throw new Error("PDF download failed with HTTP "+response.status+". Check that the stored PDF link is publicly accessible.");
+  const contentType=response.headers.get("content-type")||"";
+  if(contentType.includes("text/html"))throw new Error("The PDF link returned a web page instead of a PDF. Check the stored file path.");
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(bytes.length<100||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The stored file is not a valid PDF. Please upload the PDF again.");
+  status.textContent="Opening PDF ("+(bytes.length/1048576).toFixed(1)+" MB)…";
+  const pdf=await pdfjs.getDocument({data:bytes}).promise;
+  const rows=[];let emptyPages=0;
+  for(let n=1;n<=pdf.numPages;n++){
+   status.textContent="Extracting "+b.title+" page "+n+" of "+pdf.numPages+"…";
+   const page=await pdf.getPage(n),content=await page.getTextContent(),extracted=pageText(content.items);
+   if(!extracted)emptyPages++;
+   rows.push({book_id:b.id,page_number:n,page_content:extracted,updated_at:new Date().toISOString()});
+   bar.style.width=Math.round(n/pdf.numPages*100)+"%";
+   if(rows.length===25){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw new Error("Could not save extracted pages: "+error.message);rows.length=0;}
+  }
+  if(rows.length){const {error}=await sb.from("paid_book_pages").upsert(rows,{onConflict:"book_id,page_number"});if(error)throw new Error("Could not save the final pages: "+error.message);}
+  if(emptyPages>Math.max(2,Math.ceil(pdf.numPages*0.1)))throw new Error("This PDF contains "+emptyPages+" image only or blank pages out of "+pdf.numPages+". Text extraction is not reliable enough for paid reading.");
+  const {error:cleanupError}=await sb.from("paid_book_pages").delete().eq("book_id",b.id).gt("page_number",pdf.numPages);
+  if(cleanupError)throw new Error("Could not clean old page records: "+cleanupError.message);
+  const {error:readyError}=await sb.from("books").update({paid_pages_total:pdf.numPages,paid_pages_available:true}).eq("id",b.id);
+  if(readyError)throw new Error("Pages were extracted but the book could not be marked ready: "+readyError.message);
+  const {count,error}=await sb.from("paid_book_pages").select("page_number",{count:"exact",head:true}).eq("book_id",b.id);
+  if(error)throw new Error("Could not verify saved page count: "+error.message);
+  status.className="status ok";status.textContent="Success. "+count+" pages saved for "+b.title+". Paid reading is enabled.";return true;
+ }catch(e){status.className="status err";status.textContent=e?.message||String(e)||"Unknown extraction error.";console.error("Paid page extraction failed for "+b.title,e);return false;}
+ finally{btn.disabled=false;btn.textContent="Extract Selected Book";}
+}
 btn.addEventListener("click",()=>extract());
 const allButton=document.getElementById("extractAll");
 allButton.addEventListener("click",async()=>{
@@ -44,7 +93,7 @@ allButton.addEventListener("click",async()=>{
  }
  allButton.disabled=true;
  const originalLabel=allButton.textContent;
- let completed=0,failed=null;
+ let completed=0,failed=null,failureReason='';
  allButton.textContent="Starting extraction…";
  status.className="status";
  status.textContent="Starting extraction of "+list.length+" books. Keep this page open.";
@@ -65,7 +114,7 @@ allButton.addEventListener("click",async()=>{
   }
   if(failed){
    status.className="status err";
-   status.textContent="Stopped after "+completed+" successful books. Failed at "+failed.title+". The error above identifies the cause. Correct it and run Extract All Books again.";
+   status.textContent="Stopped after "+completed+" successful books. Failed at "+failed.title+". Reason: "+failureReason;
   }else{
    status.className="status ok";
    status.textContent="Finished. Successfully prepared "+completed+" of "+list.length+" books. You can now test paid reading.";
