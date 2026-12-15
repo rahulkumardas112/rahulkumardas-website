@@ -31,7 +31,7 @@ function intlPrice(cur){return (cur==="USD"?internationalUsdPrice:baseInternatio
 function renderCart(){
  const escTitle=v=>String(v||"Ebook").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
  const titles=books.map(b=>"<li>"+escTitle(b.title)+"</li>").join("");
- document.getElementById("cartSummary").innerHTML="<strong>"+books.length+(books.length===1?" ebook selected":" ebooks selected")+"</strong><ol style='margin:10px 0 0;padding-left:22px'>"+titles+"</ol><p style='margin:12px 0 0'><strong>Indian total: "+fmtINR(totalIndianPrice)+"</strong></p>";
+ document.getElementById("cartSummary").innerHTML=(isReadMoreOrder?"<strong>Four additional chapters</strong>":"<strong>"+books.length+(books.length===1?" ebook selected":" ebooks selected")+"</strong>")+"<ol style='margin:10px 0 0;padding-left:22px'>"+titles+"</ol><p style='margin:12px 0 0'><strong>"+(isReadMoreOrder?"Reading access: ":"Indian total: ")+fmtINR(totalIndianPrice)+"</strong></p>";
  document.getElementById("product").textContent=isReadMoreOrder?"Four chapter reading access: "+books[0].title:(books.length===1?books[0].title:books.length+" ebooks in one order");
  document.getElementById("amount").textContent=isReadMoreOrder?"Four chapter access: "+fmtINR(totalIndianPrice):"Indian total: "+fmtINR(totalIndianPrice);
 }
@@ -46,8 +46,9 @@ async function init(){
   const {data,error}=await sb.from("books").select("*").in("id",cartIds);
   if(error)throw error;
   const byId=new Map((data||[]).map(b=>[Number(b.id),b]));
-  books=cartIds.map(n=>byId.get(n)).filter(b=>b&&String(b.status||"Published").toLowerCase()!=="draft"&&String(b.pdf_path||"").trim()!=="");
-  if(!books.length)throw new Error("These ebooks are not available for digital delivery yet. Please choose another ebook.");
+  books=cartIds.map(n=>byId.get(n)).filter(b=>b&&String(b.status||"Published").toLowerCase()!=="draft"&&(isReadMoreOrder||String(b.pdf_path||"").trim()!==""));
+  if(!books.length)throw new Error(isReadMoreOrder?"This book is not available for paid reading. Please return to the Books page.":"These ebooks are not available for digital delivery yet. Please choose another ebook.");
+  if(isReadMoreOrder&&!books[0].paid_chapters_available)throw new Error("The four paid chapters for this book are not ready yet.");
   cartIds=books.map(b=>Number(b.id));saveCart();book=books[0];
   totalIndianPrice=isReadMoreOrder?49:books.reduce((sum,b)=>sum+Number(b.price||0),0);
   baseInternationalInr=internationalUsdPrice/(rates.USD||0.0108);
@@ -58,7 +59,7 @@ async function init(){
   const upiTextEl=document.getElementById("upiText"),upiQrEl=document.getElementById("upiQr"),upiButtonEl=document.getElementById("upiButton");
   upiTextEl.textContent=p?.upiId?("UPI ID: "+p.upiId+(p.upiName?" | "+p.upiName:"")):"Please configure your UPI ID and QR code in Admin.";
   if(p?.upiId){
-   const upiUri="upi://pay?pa="+encodeURIComponent(p.upiId)+"&pn="+encodeURIComponent(p.upiName||"Rahul Kumar Das")+"&am="+encodeURIComponent(totalIndianPrice.toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Ebook order ("+books.length+" books)");
+   const upiUri="upi://pay?pa="+encodeURIComponent(p.upiId)+"&pn="+encodeURIComponent(p.upiName||"Rahul Kumar Das")+"&am="+encodeURIComponent(totalIndianPrice.toFixed(2))+"&cu=INR&tn="+encodeURIComponent((isReadMoreOrder?"Four chapter reading access":"Ebook order ("+books.length+" books)"));
    upiQrEl.alt="UPI payment QR code";upiQrEl.style.setProperty("display","block","important");upiQrEl.width=240;upiQrEl.height=240;upiQrEl.style.width="240px";upiQrEl.style.height="240px";upiQrEl.style.objectFit="contain";upiQrEl.style.background="#fff";upiQrEl.style.margin="14px auto";upiQrEl.style.minHeight="240px";upiQrEl.onerror=function(){if(!this.dataset.fallback){this.dataset.fallback="1";this.src="https://quickchart.io/qr?size=240&text="+encodeURIComponent(upiUri)}else{this.alt="QR image could not load. Use UPI ID: "+p.upiId+" or tap Pay using UPI App.";this.style.border="1px solid #ddd";}};upiQrEl.src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data="+encodeURIComponent(upiUri);if(window.QRCode&&typeof QRCode.toDataURL==="function"){QRCode.toDataURL(upiUri,{width:240,margin:2,errorCorrectionLevel:"M"},(err,url)=>{if(!err&&url){upiQrEl.src=url;upiQrEl.alt="Scan to pay "+fmtINR(totalIndianPrice)+" to "+p.upiId}})}upiButtonEl.href=upiUri;upiButtonEl.style.setProperty("display","inline-flex","important");
   }
   document.getElementById("country").value="IN";updateInternationalPrice();
