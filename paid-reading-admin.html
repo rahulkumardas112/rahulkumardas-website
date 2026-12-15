@@ -43,7 +43,7 @@ async function init(){
  editor.style.display="block";
 }
 function drawForms(rows=[]){
- const sorted=[...rows].sort((a,b)=>Number(a.chapter_number)-Number(b.chapter_number));
+ const sorted=rows.length?[...rows].sort((a,b)=>Number(a.chapter_number)-Number(b.chapter_number)):[1,2,3,4].map(n=>({chapter_number:n,chapter_title:"",chapter_content:""}));
  chapterForms.innerHTML=sorted.map(c=>chapterCard(Number(c.chapter_number),c.chapter_title||"",c.chapter_content||"")).join("");
 }
 function chapterCard(n,title="",content=""){
