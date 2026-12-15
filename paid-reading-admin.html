@@ -74,10 +74,11 @@ function addChapter(){
 function extractHeading(line){
  const t=line.trim().replace(/\s+/g," ");
  const word=/^chapter\s+([0-9]{1,3}|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|twenty[- ]one|twenty[- ]two|twenty[- ]three|twenty[- ]four|twenty[- ]five|twenty[- ]six|twenty[- ]seven|twenty[- ]eight|twenty[- ]nine|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:\s*[:.\-–]\s*|\s+)?(.*)$/i.exec(t);
- if(!word)return null;
- let n=/^\d+$/.test(word[1])?Number(word[1]):romanOrWord(word[1]);
+ const numbered=!word?/^([0-9]{1,2})[.)]?\s+([A-Z][^.!?]{2,100})$/.exec(t):null;
+ if(!word&&!numbered)return null;
+ let n=word?(/^\d+$/.test(word[1])?Number(word[1]):romanOrWord(word[1])):Number(numbered[1]);
  if(!n||n>100)return null;
- let title=(word[2]||"").replace(/\s+\d+\s*$/,"").trim();
+ let title=(word?word[2]:numbered[2]||"").replace(/\s+\d+\s*$/,"").trim();
  return {number:n,title:title||("Chapter "+n)};
 }
 function romanOrWord(v){
