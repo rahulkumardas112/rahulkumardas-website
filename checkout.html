@@ -31,9 +31,12 @@ function intlPrice(cur){return (cur==="USD"?internationalUsdPrice:baseInternatio
 function renderCart(){
  const escTitle=v=>String(v||"Ebook").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
  const titles=books.map(b=>"<li>"+escTitle(b.title)+"</li>").join("");
- document.getElementById("cartSummary").innerHTML=(isReadMoreOrder?"<strong>Your four selected chapters</strong>":"<strong>"+books.length+(books.length===1?" ebook selected":" ebooks selected")+"</strong>")+"<ol style='margin:10px 0 0;padding-left:22px'>"+(isReadMoreOrder?selectedChapterTitles.map(escTitle).map(t=>"<li>"+t+"</li>").join(""):titles)+"</ol><p style='margin:12px 0 0'><strong>"+(isReadMoreOrder?"Reading access: ":"Indian total: ")+fmtINR(totalIndianPrice)+"</strong></p>";
- document.getElementById("product").textContent=isReadMoreOrder?"Four chapter reading access: "+books[0].title:(books.length===1?books[0].title:books.length+" ebooks in one order");
- document.getElementById("amount").textContent=isReadMoreOrder?"Four chapter access: "+fmtINR(totalIndianPrice):"Indian total: "+fmtINR(totalIndianPrice);
+ const heading=isReadMoreOrder?"Your four selected chapters":(isPageAccessOrder?"Next 50 pages":" "+books.length+(books.length===1?" ebook selected":" ebooks selected"));
+ const details=isReadMoreOrder?selectedChapterTitles.map(escTitle).map(t=>"<li>"+t+"</li>").join(""):(isPageAccessOrder?"<li>Next 50 pages in sequence</li>":titles);
+ const label=isReadMoreOrder?"Reading access: ":(isPageAccessOrder?"Next 50 pages: ":"Indian total: ");
+ document.getElementById("cartSummary").innerHTML="<strong>"+heading+"</strong><ol style='margin:10px 0 0;padding-left:22px'>"+details+"</ol><p style='margin:12px 0 0'><strong>"+label+fmtINR(totalIndianPrice)+"</strong></p>";
+ document.getElementById("product").textContent=isReadMoreOrder?"Four chapter reading access: "+books[0].title:(isPageAccessOrder?"Next 50 pages: "+books[0].title:(books.length===1?books[0].title:books.length+" ebooks in one order"));
+ document.getElementById("amount").textContent=isReadMoreOrder?"Four chapter access: "+fmtINR(totalIndianPrice):(isPageAccessOrder?"Next 50 pages: "+fmtINR(totalIndianPrice):"Indian total: "+fmtINR(totalIndianPrice));
 }
 async function init(){
  try{
