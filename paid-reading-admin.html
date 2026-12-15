@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paid Reading Chapters | Website Admin</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.admin-wrap{max-width:980px;margin:40px auto;padding:0 18px}.chapter-card{background:#fff;border:1px solid #e6e0d5;border-radius:12px;padding:20px;margin:18px 0}.chapter-grid{display:grid;grid-template-columns:1fr 2fr;gap:12px}.chapter-grid label{display:block;font-weight:600}.chapter-grid input,.chapter-grid textarea,select{width:100%;padding:11px;border:1px solid #d8d2c8;border-radius:7px;font:inherit}.chapter-grid textarea{min-height:190px;resize:vertical}.muted{color:#756f66;font-size:13px}.status{padding:12px;border-radius:8px;margin:14px 0;background:#f4f1eb}.status.ok{background:#edf7ef;color:#176b2c}.status.err{background:#fff0ef;color:#a32920}@media(max-width:700px){.chapter-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="container nav-wrap"><a class="brand" href="admin.html"><span>Website Admin</span><small>Rahul Kumar Das</small></a><nav><a href="admin.html">Main Admin</a><a href="books.html">View Books</a></nav></div></header>
+<main class="admin-wrap">
+<p class="eyebrow">PAID READING ACCESS</p><h1 class="page-title">Manage four paid chapters</h1>
+<p>Add four chapters for each book. Readers will pay ₹49 to unlock these chapters online. The full ebook remains a separate purchase.</p>
+<div id="authStatus" class="status">Checking administrator access…</div>
+<div id="editor" style="display:none">
+<label for="bookSelect">Select a book</label>
+<select id="bookSelect"><option value="">Loading books…</option></select>
+<div id="chapterForms"></div>
+<button class="btn dark" id="saveChapters" type="button">Save Four Chapters</button>
+<div id="saveStatus" class="status" aria-live="polite">Select a book to begin.</div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL="https://ucehhsythixyvhrzwlth.supabase.co";
+const SB_KEY="sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC";
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let books=[];
+const authStatus=document.getElementById("authStatus"),editor=document.getElementById("editor"),bookSelect=document.getElementById("bookSelect"),chapterForms=document.getElementById("chapterForms"),saveStatus=document.getElementById("saveStatus");
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function init(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){authStatus.textContent="Please sign in to the website administrator account first.";return;}
+ const {data:admin,error}=await sb.from("admin_users").select("id").eq("id",session.user.id).maybeSingle();
+ if(error||!admin){authStatus.textContent="Administrator access is required.";return;}
+ const {data,error:booksError}=await sb.from("books").select("id,title,paid_chapters_available").order("title");
+ if(booksError){authStatus.textContent=booksError.message;return;}
+ books=data||[];
+ bookSelect.innerHTML='<option value="">Choose a book</option>'+books.map(b=>'<option value="'+b.id+'">'+esc(b.title)+(b.paid_chapters_available?' · Four chapters ready':' · Chapters not ready')+'</option>').join("");
+ authStatus.className="status ok";authStatus.textContent="Administrator verified. Add four chapters to each book you want to offer.";
+ editor.style.display="block";
+}
+function drawForms(rows=[]){
+ const byNumber=new Map(rows.map(r=>[Number(r.chapter_number),r]));
+ chapterForms.innerHTML=[1,2,3,4].map(n=>{
+ const c=byNumber.get(n)||{};
+ return '<section class="chapter-card"><h2>Chapter '+n+'</h2><div class="chapter-grid"><label>Chapter title<input id="chapterTitle'+n+'" maxlength="220" value="'+esc(c.chapter_title||"")+'" placeholder="Enter chapter title"></label><label>Chapter content<textarea id="chapterContent'+n+'" placeholder="Paste the complete text of chapter '+n+'">'+esc(c.chapter_content||"")+'</textarea></label></div></section>';
+ }).join("");
+}
+async function loadBook(){
+ const id=Number(bookSelect.value);if(!id){chapterForms.innerHTML="";saveStatus.textContent="Select a book to begin.";return;}
+ saveStatus.textContent="Loading saved chapters…";
+ const {data,error}=await sb.from("paid_book_chapters").select("*").eq("book_id",id).order("chapter_number");
+ if(error){saveStatus.className="status err";saveStatus.textContent=error.message;return;}
+ drawForms(data||[]);
+ saveStatus.className="status";saveStatus.textContent="Enter all four chapters. The Read More option becomes available automatically once all four are saved.";
+}
+async function save(){
+ const id=Number(bookSelect.value);if(!id){saveStatus.textContent="Choose a book first.";return;}
+ const rows=[1,2,3,4].map(n=>({book_id:id,chapter_number:n,chapter_title:document.getElementById("chapterTitle"+n).value.trim(),chapter_content:document.getElementById("chapterContent"+n).value.trim(),updated_at:new Date().toISOString()}));
+ if(rows.some(r=>!r.chapter_title||!r.chapter_content)){saveStatus.className="status err";saveStatus.textContent="Please enter a title and complete text for all four chapters.";return;}
+ const btn=document.getElementById("saveChapters");btn.disabled=true;btn.textContent="Saving…";
+ try{
+  const {error}=await sb.from("paid_book_chapters").upsert(rows,{onConflict:"book_id,chapter_number"});
+  if(error)throw error;
+  const b=books.find(x=>Number(x.id)===id);if(b)b.paid_chapters_available=true;
+  const opt=bookSelect.querySelector('option[value="'+id+'"]');if(opt)opt.textContent=(b?.title||"Book")+" · Four chapters ready";
+  saveStatus.className="status ok";saveStatus.textContent="All four chapters saved. The ₹49 Read More option is now available for this book.";
+ }catch(e){saveStatus.className="status err";saveStatus.textContent=e.message||"Could not save chapters."}
+ finally{btn.disabled=false;btn.textContent="Save Four Chapters";}
+}
+bookSelect.addEventListener("change",loadBook);
+document.getElementById("saveChapters").addEventListener("click",save);
+init();
+</script>
+</body></html>
