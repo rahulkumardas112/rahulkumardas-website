@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paid Reading | Rahul Kumar Das</title><link rel="stylesheet" href="styles.css">
+<style>
+.reader{max-width:850px;margin:36px auto;padding:0 18px}.reader-panel{background:#fffdf8;border:1px solid #e6e0d5;border-radius:12px;padding:24px;margin:18px 0;line-height:1.9;box-shadow:0 3px 14px rgba(0,0,0,.04)}.reader-panel h2{margin-top:0}.reader-content{white-space:pre-wrap}.reader-auth{max-width:480px}.reader-auth input{width:100%;padding:12px;border:1px solid #d8d2c8;border-radius:7px;margin:8px 0 14px}.reader-note{font-size:14px;color:#6c665e}.status{padding:12px;border-radius:8px;background:#f4f1eb;margin:14px 0}
+</style></head>
+<body><header class="site-header"><div class="container nav-wrap"><a class="brand" href="index.html"><span>Rahul Kumar Das</span><small>Author · Academic · Educator · Researcher</small></a><nav><a href="books.html">Books</a><a href="library.html">My Library</a></nav></div></header>
+<main class="reader"><p class="eyebrow">PAID READING</p><h1 class="page-title" id="bookTitle">Four Chapters</h1><p class="reader-note">This protected online reader is available to customers whose ₹49 payment has been confirmed. The complete ebook is sold separately.</p>
+<section id="loginPanel" class="reader-panel reader-auth" style="display:none"><h2>Sign in to continue</h2><p>Enter the same email address used for your ₹49 purchase. We will send you a secure sign in link.</p><form id="loginForm"><label for="email">Email address</label><input id="email" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn dark" id="loginButton" type="submit">Send Sign In Link</button></form><div id="loginStatus" class="status" aria-live="polite"></div></section>
+<div id="readerStatus" class="status">Checking your reading access…</div><div id="chapters"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL="https://ucehhsythixyvhrzwlth.supabase.co",SB_KEY="sb_publishable_bK03-qntjRlai8Q7yybHzw_JYn3FQrC";
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const bookId=new URLSearchParams(location.search).get("book_id");
+const loginPanel=document.getElementById("loginPanel"),readerStatus=document.getElementById("readerStatus"),chaptersEl=document.getElementById("chapters");
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadContent(){
+ if(!bookId){readerStatus.textContent="A book was not selected. Return to the Books page.";return;}
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){loginPanel.style.display="block";readerStatus.textContent="Sign in with the email address used for your purchase.";return;}
+ loginPanel.style.display="none";readerStatus.textContent="Verifying your paid reading access…";
+ const {data,error}=await sb.functions.invoke("secure-readmore",{method:"GET",headers:{},body:undefined});
+ // Use the function URL directly so the book identifier is included.
+ const response=await fetch(SB_URL+"/functions/v1/secure-readmore?book_id="+encodeURIComponent(bookId),{headers:{apikey:SB_KEY,Authorization:"Bearer "+session.access_token}});
+ let result;try{result=await response.json()}catch(e){result={error:"Could not read the server response."}}
+ if(!response.ok){readerStatus.textContent=result.error||"Reading access could not be verified.";return;}
+ document.getElementById("bookTitle").textContent=result.book.title+" · Four Chapters";
+ readerStatus.textContent="Your reading access is active.";
+ chaptersEl.innerHTML=(result.chapters||[]).map(c=>'<article class="reader-panel"><p class="eyebrow">CHAPTER '+Number(c.chapter_number)+'</p><h2>'+esc(c.chapter_title)+'</h2><div class="reader-content">'+esc(c.chapter_content)+'</div></article>').join("");
+}
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const email=document.getElementById("email").value.trim(),button=document.getElementById("loginButton"),status=document.getElementById("loginStatus");
+ button.disabled=true;button.textContent="Sending…";
+ try{const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href}});if(error)throw error;status.textContent="A secure sign in link has been sent. Open it on this device to continue reading.";}
+ catch(err){status.textContent=err.message||"Could not send the sign in link."}
+ finally{button.disabled=false;button.textContent="Send Sign In Link";}
+});
+sb.auth.onAuthStateChange((event)=>{if(event==="SIGNED_IN")loadContent()});
+loadContent();
+</script></body></html>
