@@ -22,7 +22,7 @@
 <header class="site-header"><div class="container nav-wrap"><a class="brand" href="index.html"><span>Rahul Kumar Das</span><small>Author · Academic · Educator · Researcher</small></a><nav style="display:flex"><a href="books.html">Books</a><a href="reviews.html">Reader Reviews</a><a href="faq.html">FAQ</a><a href="library.html">My Library</a></nav></div></header>
 <main class="inner-page"><div class="container">
 <div class="split"><div class="cover" id="cover" style="max-width:430px"></div><div><p class="eyebrow">RAHUL KUMAR DAS</p><h1 class="page-title" id="title"></h1><section id="description" style="margin-top:28px"><h2>About the Book</h2><p id="fullDescription" style="line-height:1.9;white-space:pre-line"></p></section>
-<section id="bookChaptersSection" style="margin-top:28px;display:none"><h2>Chapters in This Book</h2><p class="sample-note">Explore the complete chapter list before choosing or purchasing the book.</p><ol id="bookChapterList" style="line-height:1.9;padding-left:24px"></ol></section><p>Explore the book and read a free sample before deciding to purchase it.</p><p class="price" id="price"></p><div class="actions"><a class="btn dark" id="buy">Buy Ebook</a><a class="btn light" href="#sample">Read Sample</a><a class="btn light" id="readMorePaid" href="#" aria-disabled="true">Chapter Choices Coming Soon</a><a class="btn light" id="openPaidReader" href="#" style="display:none">Already purchased? Read now</a><button class="btn light" type="button" id="shareBookButton">Share Book</button></div></div></div>
+<section id="bookChaptersSection" style="margin-top:28px;display:none"><h2>Chapters in This Book</h2><p class="sample-note">Explore the complete chapter list before choosing or purchasing the book.</p><ol id="bookChapterList" style="line-height:1.9;padding-left:24px"></ol></section><p>Explore the book and read a free sample before deciding to purchase it.</p><p class="price" id="price"></p><div class="actions"><a class="btn dark" id="buy">Buy Ebook</a><a class="btn light" id="buyHardcopy" href="#" target="_blank" rel="noopener" style="display:none">Buy Hardcopy on Amazon</a><a class="btn light" href="#sample">Read Sample</a><a class="btn light" id="readMorePaid" href="#" aria-disabled="true">Chapter Choices Coming Soon</a><a class="btn light" id="openPaidReader" href="#" style="display:none">Already purchased? Read now</a><button class="btn light" type="button" id="shareBookButton">Share Book</button></div></div></div>
 <section class="sample" id="sample"><p class="eyebrow">FREE PREVIEW</p><h2 id="sampleTitle">Read a Sample</h2><p class="sample-note">Read the first ten pages of this book online before purchasing the complete edition.</p><div id="sampleContent"><div class="pdf-sample-status">Loading sample…</div></div></section>
 </div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="cloud-cms.js"></script><script src="app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -121,6 +121,16 @@ function renderBook(b){
  document.getElementById("cover").innerHTML=cover?'<img src="'+cover+'" alt="'+title.replace(/"/g,"&quot;")+'" style="width:100%;height:100%;object-fit:cover;border-radius:6px">':"<span>"+title+"</span>";
  const pdfUrl=b.pdf||b.pdf_path||"";
  const hasPdf=!!pdfUrl;
+ const hardcopy=document.getElementById("buyHardcopy");
+ if(hardcopy){
+   if(b.buy_link){
+     hardcopy.href=b.buy_link;
+     hardcopy.style.display="inline-flex";
+     hardcopy.textContent="Buy Hardcopy on Amazon";
+   }else{
+     hardcopy.style.display="none";
+   }
+ }
  const buy=document.getElementById("buy");
  if(hasPdf){ const addMode=new URLSearchParams(location.search).get("addMore")==="1"; buy.href=addMode?"checkout.html?add="+encodeURIComponent(String(b.id)):"checkout.html?id="+encodeURIComponent(String(b.id)); buy.textContent=addMode?"Add to Order":"Buy Ebook"; buy.style.pointerEvents="auto"; buy.style.opacity="1"; buy.removeAttribute("aria-disabled"); }
  else{ buy.removeAttribute("href"); buy.textContent="Ebook PDF Coming Soon"; buy.style.pointerEvents="none"; buy.style.opacity=".55"; buy.setAttribute("aria-disabled","true"); }
