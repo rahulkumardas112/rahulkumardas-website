@@ -128,6 +128,28 @@
 @media(max-width:600px){.hero{padding-top:42px;padding-bottom:44px}.hero-grid{gap:30px}.hero h1{font-size:clamp(36px,10vw,48px)}.latest-hero-book{gap:14px;padding:13px}.latest-hero-book-cover{width:142px;min-width:142px;height:202px}.latest-hero-book-copy h2{font-size:18px}.latest-hero-book-copy p{font-size:11px;line-height:1.5}.home-discovery{padding:28px 0}.home-discovery-grid{gap:10px}.home-discovery-card{min-height:112px;padding:14px}.home-discovery-card strong{font-size:17px}.home-discovery-heading{display:block}}
 @media(prefers-reduced-motion:reduce){.home-discovery-card{transition:none}.home-discovery-card:hover{transform:none}}
 
+
+/* Featured latest publication: premium editorial book presentation */
+.latest-hero-book{display:grid;grid-template-columns:minmax(190px,260px) minmax(0,1fr);align-items:center;gap:clamp(22px,3vw,38px);width:min(100%,850px);max-width:850px;margin:26px 0 28px;padding:clamp(18px,2.6vw,28px);box-sizing:border-box;background:linear-gradient(135deg,#fff 0%,#fbf8f2 100%);border:1px solid #e6d8c5;border-radius:16px;box-shadow:0 18px 48px rgba(48,37,24,.12);text-align:left}
+.latest-hero-book[hidden]{display:none}
+.latest-hero-book-visual{display:flex;justify-content:center;align-items:center;min-width:0}
+.latest-hero-book-cover{display:block;width:100%;max-width:250px;height:auto;max-height:355px;aspect-ratio: .704;object-fit:cover;object-position:center;border-radius:5px;box-shadow:0 15px 30px rgba(0,0,0,.22);background:#eee5d8}
+.latest-hero-book-copy{min-width:0;padding:4px 0}
+.latest-hero-book-kicker{display:inline-block;margin:0 0 12px;padding:7px 10px;border-radius:3px;background:#efe5d7;color:#80613f;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.latest-hero-book-copy h2{margin:0 0 10px;color:#28231d;font:600 clamp(24px,3vw,36px)/1.12 "Playfair Display",Georgia,serif;letter-spacing:-.02em}
+.latest-hero-book-date{margin:0 0 14px;color:#8a7a67;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.latest-hero-book-copy p{margin:0 0 17px;color:#625d56;font-size:13px;line-height:1.8}
+.latest-hero-book-price{display:block;margin:0 0 18px;color:#28231d;font-size:15px;font-weight:800}
+.latest-hero-book-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.latest-hero-book-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:800;transition:transform .18s ease,background .18s ease}
+.latest-hero-book-actions a:hover{transform:translateY(-2px)}
+.latest-hero-book-details{background:#28231d;color:#fff}
+.latest-hero-book-buy{background:#a88760;color:#fff}
+.latest-hero-book-amazon{border:1px solid #cfc2b0;color:#514536;background:#fff}
+.latest-hero-book-unavailable{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid #e4ddd3;border-radius:5px;color:#8a8177;font-size:11px;font-weight:700}
+@media(max-width:620px){.latest-hero-book{grid-template-columns:minmax(105px,36%) minmax(0,1fr);gap:15px;margin:20px 0;padding:14px;border-radius:12px}.latest-hero-book-cover{max-width:100%;max-height:245px}.latest-hero-book-kicker{font-size:8px;letter-spacing:.1em;padding:6px 7px;margin-bottom:9px}.latest-hero-book-copy h2{font-size:clamp(17px,5vw,22px);line-height:1.16}.latest-hero-book-date{font-size:9px;margin-bottom:9px}.latest-hero-book-copy p{font-size:11px;line-height:1.55;margin-bottom:10px}.latest-hero-book-price{font-size:13px;margin-bottom:11px}.latest-hero-book-actions{gap:6px}.latest-hero-book-actions a{min-height:35px;padding:0 9px;font-size:9px}.latest-hero-book-unavailable{min-height:35px;padding:0 8px;font-size:9px}}
+@media(max-width:370px){.latest-hero-book{grid-template-columns:100px minmax(0,1fr);gap:11px;padding:11px}.latest-hero-book-copy h2{font-size:16px}.latest-hero-book-actions a{font-size:8px;padding:0 7px}}
+
 </style>
 <script type="application/ld+json">
 {
@@ -359,13 +381,30 @@ window.addEventListener("load",()=>setTimeout(renderRecentlyAdded,250));
 <script id="LATEST_HERO_BOOK">
 (function(){
  const esc=value=>String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+ const safeUrl=value=>{try{const u=new URL(String(value||""),location.href);return ["https:","http:"].includes(u.protocol)?u.href:""}catch(e){return""}};
  function showLatestHeroBook(){
-  const box=document.getElementById("latestHeroBook");if(!box||typeof getBooks!=="function")return;
-  const books=getBooks().filter(b=>String(b.status||"Published").toLowerCase()!=="draft").slice().sort((a,b)=>{const da=a.createdAt?new Date(a.createdAt).getTime():0,db=b.createdAt?new Date(b.createdAt).getTime():0;return(db-da)||(Number(b.id||0)-Number(a.id||0));});
+  const box=document.getElementById("latestHeroBook");
+  if(!box||typeof getBooks!=="function")return;
+  const books=getBooks().filter(b=>String(b.status||"Published").toLowerCase()!=="draft").slice().sort((a,b)=>{
+   const da=a.createdAt?new Date(a.createdAt).getTime():0,db=b.createdAt?new Date(b.createdAt).getTime():0;
+   return(db-da)||(Number(b.id||0)-Number(a.id||0));
+  });
   const book=books[0];if(!book)return;
-  const title=esc(book.title||"Latest Book by Rahul Kumar Das"),description=esc(String(book.desc||book.description||"Discover the latest book by Rahul Kumar Das.").trim().slice(0,145));
-  const cover=String(book.cover||book.cover_url||"");const image=cover?'<img class="latest-hero-book-cover" src="'+esc(cover)+'" alt="Cover of '+title+'">':'<div class="latest-hero-book-cover" style="display:grid;place-items:center;background:#eee5d8;color:#62513f;text-align:center;padding:8px;box-sizing:border-box">'+title+'</div>';
-  box.innerHTML=image+'<div class="latest-hero-book-copy"><span class="latest-hero-book-kicker">Latest Published Book</span><h2>'+title+'</h2><p>'+description+'</p><a class="latest-hero-book-link" href="book.html?id='+encodeURIComponent(String(book.id))+'">Discover this book</a></div>';
+  const id=encodeURIComponent(String(book.id));
+  const title=esc(book.title||"Latest Book by Rahul Kumar Das");
+  const rawDescription=String(book.desc||book.description||"Discover the latest book by Rahul Kumar Das.").trim();
+  const description=esc(rawDescription.length>360?rawDescription.slice(0,357).trim()+"…":rawDescription);
+  const cover=safeUrl(book.cover||book.cover_url);
+  const coverMarkup=cover?'<img class="latest-hero-book-cover" src="'+esc(cover)+'" alt="Cover of '+title+'" loading="eager">':'<div class="latest-hero-book-cover" style="display:grid;place-items:center;padding:15px;box-sizing:border-box;text-align:center;color:#65533d;font-family:Georgia,serif">'+title+'</div>';
+  const dateValue=book.createdAt||book.created_at;
+  let dateMarkup="";
+  if(dateValue){const date=new Date(dateValue);if(!Number.isNaN(date.getTime()))dateMarkup='<p class="latest-hero-book-date">Published '+esc(new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"long",year:"numeric"}).format(date))+'</p>';}
+  const price=Number(book.price||0);
+  const hasEbook=!!(book.pdf||book.pdf_path);
+  const ebookMarkup=hasEbook?'<a class="latest-hero-book-buy" href="checkout.html?id='+id+'">Buy Ebook · ₹'+price+'</a>':'<span class="latest-hero-book-unavailable">Ebook coming soon</span>';
+  const amazon=safeUrl(book.buyLink||book.buy_link||book.amazon);
+  const amazonMarkup=amazon?'<a class="latest-hero-book-amazon" href="'+esc(amazon)+'" target="_blank" rel="noopener noreferrer">Buy Hardcopy</a>':"";
+  box.innerHTML='<div class="latest-hero-book-visual">'+coverMarkup+'</div><div class="latest-hero-book-copy"><span class="latest-hero-book-kicker">Latest Published Book</span><h2>'+title+'</h2>'+dateMarkup+'<p>'+description+'</p><span class="latest-hero-book-price">Ebook price · ₹'+price+'</span><div class="latest-hero-book-actions"><a class="latest-hero-book-details" href="book.html?id='+id+'">Read About the Book</a>'+ebookMarkup+amazonMarkup+'</div></div>';
   box.hidden=false;
  }
  document.addEventListener("rkdbooksloaded",showLatestHeroBook);
